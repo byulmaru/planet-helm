@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-migration
+  annotations:
+    oci.oraclecloud.com/load-balancer-type: nlb
+    oci-network-load-balancer.oraclecloud.com/internal: "true"
+    oci-network-load-balancer.oraclecloud.com/oci-network-security-groups: ocid1.networksecuritygroup.oc1.ap-seoul-1.aaaaaaaac5movejt5r6s7uym5w2fkclhhqxcgc4ggbmh2yivja6gk4dc5d6q
+    oci-network-load-balancer.oraclecloud.com/security-list-management-mode: None
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Cluster
+  selector:
+    cnpg.io/cluster: postgres
+    cnpg.io/instanceRole: primary
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+      nodePort: 31432
+      protocol: TCP
