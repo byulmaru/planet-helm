@@ -1,56 +1,15 @@
-apiVersion: postgresql.cnpg.io/v1
-kind: Pooler
-metadata:
-  name: postgres-pooler-rw
-spec:
-  cluster:
-    name: postgres
-
-  instances: 3
-  type: rw
-
-  pgbouncer:
-    poolMode: transaction
-    parameters:
-      max_client_conn: "1000"
-      default_pool_size: "25"
-      max_db_connections: "50"
-
-  template:
-    metadata:
-      labels:
-        app: postgres-pooler-rw
-    spec:
-      containers: []
-      resources:
-        requests:
-          cpu: 50m
-          memory: 32Mi
-      affinity:
-        nodeAffinity:
-          preferredDuringSchedulingIgnoredDuringExecution:
-            - weight: 1
-              preference:
-                matchExpressions:
-                  - key: oci.oraclecloud.com/oke-is-preemptible
-                    operator: Exists
-                    values: []
-      tolerations:
-        - key: "oci.oraclecloud.com/oke-is-preemptible"
-          operator: "Equal"
-          value: "present"
-          effect: "NoSchedule"
+{{- range list "rw" "ro" }}
 ---
 apiVersion: postgresql.cnpg.io/v1
 kind: Pooler
 metadata:
-  name: postgres-pooler-ro
+  name: postgres-pooler-{{ . }}
 spec:
   cluster:
     name: postgres
 
   instances: 3
-  type: ro
+  type: {{ . }}
 
   pgbouncer:
     poolMode: transaction
@@ -62,24 +21,22 @@ spec:
   template:
     metadata:
       labels:
-        app: postgres-pooler-ro
+        app: postgres-pooler-{{ . }}
     spec:
       containers: []
       resources:
         requests:
           cpu: 50m
           memory: 32Mi
-      affinity:
-        nodeAffinity:
-          preferredDuringSchedulingIgnoredDuringExecution:
-            - weight: 1
-              preference:
-                matchExpressions:
-                  - key: oci.oraclecloud.com/oke-is-preemptible
-                    operator: Exists
-                    values: []
-      tolerations:
-        - key: "oci.oraclecloud.com/oke-is-preemptible"
-          operator: "Equal"
-          value: "present"
-          effect: "NoSchedule"
+      {{- include "planet.spread" (dict "app" (printf "postgres-pooler-%s" .)) | nindent 6 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: postgres-pooler-{{ . }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: postgres-pooler-{{ . }}
+{{- end }}

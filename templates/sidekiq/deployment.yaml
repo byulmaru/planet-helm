@@ -1,42 +1,47 @@
+{{- $queues := dict }}
+{{- if .Values.sidekiq.enabled }}
+{{- $_ := set $queues "default" (dict "queues" (list "default") "targetLatency" 3 "scaleUpPeriod" 30) }}
+{{- $_ := set $queues "other" (dict "queues" (list "push" "ingress" "mailers" "pull") "targetLatency" 30 "scaleUpPeriod" 60) }}
+{{- end }}
+{{- if .Values.sidekiq.schedulerEnabled }}
+{{- $_ := set $queues "scheduler" (dict "queues" (list "scheduler")) }}
+{{- end }}
+{{- range $name, $queue := $queues }}
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: sidekiq-other
-  annotations:
-    secrets.infisical.com/auto-reload: "true"
+  name: sidekiq-{{ $name }}
 spec:
+  {{- if eq $name "scheduler" }}
+  strategy:
+    type: Recreate
+  {{- end }}
   selector:
     matchLabels:
       app: sidekiq
-      queue: other
+      queue: {{ $name }}
   template:
     metadata:
       labels:
         app: sidekiq
-        queue: other
+        queue: {{ $name }}
     spec:
       enableServiceLinks: false
       containers:
         - name: sidekiq
-          image: ghcr.io/byulmaru/mastodon
+          image: {{ $.Values.images.mastodon }}
           command:
             - bundle
             - exec
             - sidekiq
             - -c
             - "20"
+            {{- range $queue.queues }}
             - -q
-            - push
-            - -q
-            - ingress
-            - -q
-            - mailers
-            - -q
-            - pull
-          envFrom:
-            - secretRef:
-                name: env
-          env:
+            - {{ . }}
+            {{- end }}
+          {{- include "planet.env" $ | nindent 10 }}
             - name: MASTODON_PROMETHEUS_EXPORTER_ENABLED
               value: "true"
             - name: MASTODON_PROMETHEUS_EXPORTER_LOCAL
@@ -73,43 +78,30 @@ spec:
         limits:
           cpu: 500m
           memory: 1Gi
-      affinity:
-        nodeAffinity:
-          preferredDuringSchedulingIgnoredDuringExecution:
-            - weight: 1
-              preference:
-                matchExpressions:
-                  - key: oci.oraclecloud.com/oke-is-preemptible
-                    operator: Exists
-                    values: []
-      tolerations:
-        - key: "oci.oraclecloud.com/oke-is-preemptible"
-          operator: "Equal"
-          value: "present"
-          effect: "NoSchedule"
-      priorityClassName: preemptible
+      terminationGracePeriodSeconds: 60
+      {{- include "planet.spread" (dict "app" "sidekiq" "queue" $name) | nindent 6 }}
+{{- if $queue.targetLatency }}
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: sidekiq-other
+  name: sidekiq-{{ $name }}
 spec:
   minAvailable: 1
   selector:
     matchLabels:
       app: sidekiq
-      queue: other
+      queue: {{ $name }}
 ---
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
-  name: sidekiq-other
-  namespace: planet
+  name: sidekiq-{{ $name }}
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: sidekiq-other
+    name: sidekiq-{{ $name }}
   minReplicas: 2
   maxReplicas: 10
   metrics:
@@ -121,14 +113,10 @@ spec:
             matchExpressions:
               - key: queue
                 operator: In
-                values:
-                  - ingress
-                  - mailers
-                  - pull
-                  - push
+                values: {{ toJson $queue.queues }}
         target:
           type: Value
-          value: 30
+          value: {{ $queue.targetLatency }}
   behavior:
     scaleDown:
       stabilizationWindowSeconds: 0
@@ -141,4 +129,6 @@ spec:
       policies:
         - type: Pods
           value: 1
-          periodSeconds: 60
+          periodSeconds: {{ $queue.scaleUpPeriod }}
+{{- end }}
+{{- end }}

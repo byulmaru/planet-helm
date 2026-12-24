@@ -15,9 +15,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: streaming
-  namespace: planet
-  annotations:
-    secrets.infisical.com/auto-reload: "true"
   labels:
     app: streaming
 spec:
@@ -37,13 +34,11 @@ spec:
       enableServiceLinks: false
       containers:
         - name: streaming
-          image: ghcr.io/byulmaru/mastodon-streaming
+          image: {{ .Values.images.streaming }}
           command:
             - node
             - streaming/index.js
-          envFrom:
-            - secretRef:
-                name: env
+          {{- include "planet.env" . | nindent 10 }}
           resources:
             requests:
               cpu: "50m"
@@ -69,33 +64,18 @@ spec:
             initialDelaySeconds: 30
             periodSeconds: 10
             timeoutSeconds: 5
-      affinity:
-        nodeAffinity:
-          preferredDuringSchedulingIgnoredDuringExecution:
-            - weight: 1
-              preference:
-                matchExpressions:
-                  - key: oci.oraclecloud.com/oke-is-preemptible
-                    operator: Exists
-                    values: []
-      tolerations:
-        - key: "oci.oraclecloud.com/oke-is-preemptible"
-          operator: "Equal"
-          value: "present"
-          effect: "NoSchedule"
-      priorityClassName: preemptible
+      {{- include "planet.spread" (dict "app" "streaming") | nindent 6 }}
 ---
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
   name: streaming
-  namespace: planet
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
     name: streaming
-  minReplicas: 1
+  minReplicas: 2
   maxReplicas: 3
   metrics:
     - type: Resource
@@ -104,3 +84,13 @@ spec:
         target:
           type: Utilization
           averageUtilization: 80
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: streaming
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: streaming

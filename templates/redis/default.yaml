@@ -8,8 +8,10 @@ spec:
     - port: 6379
       targetPort: 6379
       name: redis
+  {{- if not .Values.migration.redis }}
   selector:
     app: redis
+  {{- end }}
 ---
 apiVersion: apps/v1
 kind: StatefulSet
@@ -26,9 +28,10 @@ spec:
       labels:
         app: redis
     spec:
+      priorityClassName: stateful
       containers:
         - name: redis
-          image: docker.io/library/redis:7-alpine
+          image: docker.io/library/redis:8.2.11-alpine3.22@sha256:489a769e0a54dc245896132a15c72d2bc7296719954da99398f43a3877e5f8eb
           ports:
             - containerPort: 6379
               name: redis

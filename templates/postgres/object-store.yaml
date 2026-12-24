@@ -1,29 +1,51 @@
 apiVersion: barmancloud.cnpg.io/v1
 kind: ObjectStore
 metadata:
-  name: oci-object-storage
+  name: postgres-backup
 spec:
   configuration:
-    destinationPath: s3://planet-postgres-backup/
-    endpointURL: https://ax1l6f331yog.compat.objectstorage.ap-seoul-1.oraclecloud.com
+    destinationPath: s3://byulmaru-seoul-cnpg-backup/planet/
+    endpointURL: https://ax1l6f331yog.compat.objectstorage.ap-seoul-1.oci.customer-oci.com
     s3Credentials:
       accessKeyId:
-        name: postgres-object-storage
+        name: cnpg-backup-s3
         key: ACCESS_KEY_ID
       secretAccessKey:
-        name: postgres-object-storage
-        key: SECRET_ACCESS_KEY
-      region:
-        name: postgres-object-storage
-        key: REGION
+        name: cnpg-backup-s3
+        key: ACCESS_SECRET_KEY
     wal:
       compression: gzip
     data:
       compression: gzip
   instanceSidecarConfiguration:
     env:
+      - name: AWS_DEFAULT_REGION
+        value: ap-seoul-1
       - name: AWS_REQUEST_CHECKSUM_CALCULATION
         value: when_required
       - name: AWS_RESPONSE_CHECKSUM_VALIDATION
         value: when_required
   retentionPolicy: 14d
+{{- if .Values.migration.postgres }}
+---
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: postgres-old-seoul
+spec:
+  configuration:
+    destinationPath: s3://planet-postgres-backup/
+    endpointURL: https://ax1l6f331yog.compat.objectstorage.ap-seoul-1.oraclecloud.com
+    s3Credentials:
+      accessKeyId:
+        name: postgres-old-seoul-backup
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: postgres-old-seoul-backup
+        key: SECRET_ACCESS_KEY
+      region:
+        name: postgres-old-seoul-backup
+        key: REGION
+    wal:
+      compression: gzip
+{{- end }}

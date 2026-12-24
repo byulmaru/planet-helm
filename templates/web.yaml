@@ -15,8 +15,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: web
-  annotations:
-    secrets.infisical.com/auto-reload: "true"
   labels:
     app: web
 spec:
@@ -31,16 +29,14 @@ spec:
       enableServiceLinks: false
       containers:
         - name: web
-          image: ghcr.io/byulmaru/mastodon
+          image: {{ .Values.images.mastodon }}
           command:
             - bundle
             - exec
             - puma
             - -C
             - config/puma.rb
-          envFrom:
-            - secretRef:
-                name: env
+          {{- include "planet.env" . | nindent 10 }}
           resources:
             requests:
               cpu: "500m"
@@ -67,21 +63,7 @@ spec:
             initialDelaySeconds: 30
             periodSeconds: 10
             timeoutSeconds: 10
-      affinity:
-        nodeAffinity:
-          preferredDuringSchedulingIgnoredDuringExecution:
-            - weight: 1
-              preference:
-                matchExpressions:
-                  - key: oci.oraclecloud.com/oke-is-preemptible
-                    operator: Exists
-                    values: []
-      tolerations:
-        - key: "oci.oraclecloud.com/oke-is-preemptible"
-          operator: "Equal"
-          value: "present"
-          effect: "NoSchedule"
-      priorityClassName: preemptible
+      {{- include "planet.spread" (dict "app" "web") | nindent 6 }}
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
@@ -97,7 +79,6 @@ apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata:
   name: web
-  namespace: planet
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
