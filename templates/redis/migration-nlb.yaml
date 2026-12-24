@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-migration
+  annotations:
+    oci.oraclecloud.com/load-balancer-type: nlb
+    oci-network-load-balancer.oraclecloud.com/subnet: ocid1.subnet.oc1.ap-seoul-1.aaaaaaaa6zm3muo4njj4aqfmok4pfsq5w4hyl7oqd7qyqmbqefhlt5rf32iq
+    oci-network-load-balancer.oraclecloud.com/internal: "true"
+    oci-network-load-balancer.oraclecloud.com/oci-network-security-groups: ocid1.networksecuritygroup.oc1.ap-seoul-1.aaaaaaaac5movejt5r6s7uym5w2fkclhhqxcgc4ggbmh2yivja6gk4dc5d6q
+    oci-network-load-balancer.oraclecloud.com/security-list-management-mode: None
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Cluster
+  selector:
+    app: redis
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: 6379
+      nodePort: 31379
+      protocol: TCP
