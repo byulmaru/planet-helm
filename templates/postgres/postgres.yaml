@@ -35,8 +35,12 @@ spec:
       - host all all all scram-sha-256
 
   bootstrap:
+    {{- if .Values.migration.postgres }}
     pg_basebackup:
       source: old-seoul
+    {{- else }}
+    initdb:
+    {{- end }}
       database: planet
       owner: planet
       secret:

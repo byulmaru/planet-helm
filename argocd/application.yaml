@@ -16,6 +16,11 @@ spec:
       name: postgres-switch
       jsonPointers:
         - /data/target.ini
+    - group: postgresql.cnpg.io
+      kind: Cluster
+      name: postgres
+      jsonPointers:
+        - /spec/replica/enabled
   syncPolicy:
     automated:
       prune: true

@@ -3,6 +3,8 @@ apiVersion: v1
 kind: Service
 metadata:
   name: postgres-old-seoul
+  annotations:
+    argocd.argoproj.io/sync-options: PruneLast=true
 spec:
   ports:
     - name: postgres
@@ -12,6 +14,8 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: postgres-switch
+  annotations:
+    argocd.argoproj.io/sync-options: PruneLast=true
 data:
   target.ini: |
     planet = host=postgres-old-seoul
@@ -44,6 +48,8 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: postgres-switch
+  annotations:
+    argocd.argoproj.io/sync-options: PruneLast=true
 spec:
   replicas: 2
   selector:
@@ -131,6 +137,8 @@ apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
   name: postgres-switch
+  annotations:
+    argocd.argoproj.io/sync-options: PruneLast=true
 spec:
   maxUnavailable: 1
   selector:
@@ -141,6 +149,8 @@ apiVersion: v1
 kind: Service
 metadata:
   name: postgres-switch
+  annotations:
+    argocd.argoproj.io/sync-options: PruneLast=true
 spec:
   selector:
     app: postgres-switch
