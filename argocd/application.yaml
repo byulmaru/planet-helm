@@ -1,0 +1,44 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: planet
+  namespace: argocd
+spec:
+  project: planet
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: planet
+  source:
+    repoURL: https://github.com/byulmaru/planet-helm.git
+    targetRevision: main
+    path: .
+  ignoreDifferences:
+    - kind: ConfigMap
+      name: postgres-switch
+      jsonPointers:
+        - /data/target.ini
+    - group: postgresql.cnpg.io
+      kind: Cluster
+      name: postgres
+      jsonPointers:
+        - /spec/replica/enabled
+    - kind: Service
+      name: redis
+      jsonPointers:
+        - /spec/type
+        - /spec/externalName
+        - /spec/selector
+    - kind: Service
+      name: redis-old-seoul
+      jsonPointers:
+        - /spec/externalName
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    managedNamespaceMetadata:
+      labels:
+        byulmaru.co/cnpg-backup: enabled
+    syncOptions:
+      - CreateNamespace=true
+      - RespectIgnoreDifferences=true
