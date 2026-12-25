@@ -16,7 +16,7 @@ spec:
     wal:
       compression: gzip
     data:
-      compression: gzip
+      compression: zstd
   instanceSidecarConfiguration:
     env:
       - name: AWS_DEFAULT_REGION
