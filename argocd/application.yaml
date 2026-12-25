@@ -21,6 +21,16 @@ spec:
       name: postgres
       jsonPointers:
         - /spec/replica/enabled
+    - kind: Service
+      name: redis
+      jsonPointers:
+        - /spec/type
+        - /spec/externalName
+        - /spec/selector
+    - kind: Service
+      name: redis-old-seoul
+      jsonPointers:
+        - /spec/externalName
   syncPolicy:
     automated:
       prune: true

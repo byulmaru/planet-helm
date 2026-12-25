@@ -1,0 +1,31 @@
+{{- if .Values.migration.redis }}
+apiVersion: tailscale.com/v1alpha1
+kind: ProxyClass
+metadata:
+  name: planet-redis
+  annotations:
+    argocd.argoproj.io/sync-options: PruneLast=true
+spec:
+  statefulSet:
+    pod:
+      tailscaleContainer:
+        env:
+          - name: PORT
+            value: "41641"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-old-seoul
+  annotations:
+    argocd.argoproj.io/sync-options: PruneLast=true
+    tailscale.com/proxy-class: planet-redis
+    tailscale.com/tags: tag:planet-redis-client
+    tailscale.com/tailnet-fqdn: planet-redis.tail1fdd55.ts.net
+spec:
+  type: ExternalName
+  externalName: placeholder
+  ports:
+    - name: redis
+      port: 6379
+{{- end }}
