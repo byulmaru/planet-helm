@@ -10,6 +10,7 @@ spec:
     namespace: planet
   source:
     repoURL: https://github.com/byulmaru/planet-helm.git
+    targetRevision: main
     path: .
   ignoreDifferences:
     - kind: ConfigMap
