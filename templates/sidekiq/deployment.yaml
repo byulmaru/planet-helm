@@ -1,10 +1,10 @@
 {{- $queues := dict }}
 {{- if .Values.sidekiq.enabled }}
-{{- $_ := set $queues "default" (dict "queues" (list "default") "targetLatency" 3 "scaleUpPeriod" 30) }}
-{{- $_ := set $queues "other" (dict "queues" (list "push" "ingress" "mailers" "pull") "targetLatency" 30 "scaleUpPeriod" 60) }}
+{{- $_ := set $queues "default" (dict "queues" (list "default") "targetLatency" 3 "scaleUpPeriod" 30 "memoryRequest" "768Mi" "memoryLimit" "2Gi") }}
+{{- $_ := set $queues "other" (dict "queues" (list "push" "ingress" "mailers" "pull") "targetLatency" 30 "scaleUpPeriod" 60 "memoryRequest" "768Mi" "memoryLimit" "2Gi") }}
 {{- end }}
 {{- if .Values.sidekiq.schedulerEnabled }}
-{{- $_ := set $queues "scheduler" (dict "queues" (list "scheduler")) }}
+{{- $_ := set $queues "scheduler" (dict "queues" (list "scheduler") "memoryRequest" "512Mi" "memoryLimit" "1Gi") }}
 {{- end }}
 {{- range $name, $queue := $queues }}
 ---
@@ -74,10 +74,10 @@ spec:
       resources:
         requests:
           cpu: 250m
-          memory: 512Mi
+          memory: {{ $queue.memoryRequest }}
         limits:
           cpu: 500m
-          memory: 1Gi
+          memory: {{ $queue.memoryLimit }}
       terminationGracePeriodSeconds: 60
       {{- include "planet.spread" (dict "app" "sidekiq" "queue" $name) | nindent 6 }}
 {{- if $queue.targetLatency }}
