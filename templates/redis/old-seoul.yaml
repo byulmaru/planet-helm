@@ -12,6 +12,28 @@ spec:
         env:
           - name: PORT
             value: "41641"
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              tailscale.com/parent-resource: planet-redis
+              tailscale.com/parent-resource-type: proxygroup
+---
+apiVersion: tailscale.com/v1alpha1
+kind: ProxyGroup
+metadata:
+  name: planet-redis
+  annotations:
+    argocd.argoproj.io/sync-options: PruneLast=true
+spec:
+  type: egress
+  replicas: 2
+  proxyClass: planet-redis
+  hostnamePrefix: planet-redis-client
+  tags:
+    - tag:planet-redis-client
 ---
 apiVersion: v1
 kind: Service
@@ -19,8 +41,7 @@ metadata:
   name: redis-old-seoul
   annotations:
     argocd.argoproj.io/sync-options: PruneLast=true
-    tailscale.com/proxy-class: planet-redis
-    tailscale.com/tags: tag:planet-redis-client
+    tailscale.com/proxy-group: planet-redis
     tailscale.com/tailnet-fqdn: planet-redis.tail1fdd55.ts.net
 spec:
   type: ExternalName
