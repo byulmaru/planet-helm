@@ -2,8 +2,8 @@ images:
   mastodon: ghcr.io/byulmaru/mastodon@sha256:079543cda170ba004084a6857ecec7426294c4547446b464a1a2ff20677bed00
   streaming: ghcr.io/byulmaru/mastodon-streaming@sha256:9784af773982fac42a5d3b19bc237dcbfa81878436235beb5ed393185388fdb7
 sidekiq:
-  enabled: false
-  schedulerEnabled: false
+  enabled: true
+  schedulerEnabled: true
 migration:
   redis: true
   postgres: true
