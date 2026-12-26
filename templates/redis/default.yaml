@@ -3,14 +3,9 @@ kind: Service
 metadata:
   name: redis
 spec:
-  {{- if .Values.migration.redis }}
-  type: ExternalName
-  externalName: redis-old-seoul.planet.svc.cluster.local
-  {{- else }}
   type: ClusterIP
   selector:
     app: redis
-  {{- end }}
   ports:
     - port: 6379
       targetPort: 6379
