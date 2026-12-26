@@ -7,3 +7,5 @@ sidekiq:
 migration:
   redis: true
   postgres: true
+cutover:
+  enabled: false
