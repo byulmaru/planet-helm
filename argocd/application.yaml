@@ -32,6 +32,10 @@ spec:
       name: redis-old-seoul
       jsonPointers:
         - /spec/externalName
+    - group: batch
+      kind: Job
+      jsonPointers:
+        - /spec/suspend
   syncPolicy:
     automated:
       prune: true

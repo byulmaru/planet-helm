@@ -1,0 +1,176 @@
+{{- if .Values.cutover.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cutover
+data:
+  cutover.rb: |
+{{ .Files.Get "files/cutover.rb" | indent 4 }}
+{{- range $c := list (dict "name" "redis-cutover" "mode" "redis" "on" $.Values.migration.redis) (dict "name" "postgres-cutover" "mode" "postgres" "on" $.Values.migration.postgres) }}
+{{- if $c.on }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $c.name }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $c.name }}
+rules:
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    resourceNames: [{{ $c.name | quote }}]
+    verbs: ["get", "patch"]
+{{- if eq $c.mode "redis" }}
+  - apiGroups: [""]
+    resources: ["services"]
+    resourceNames: ["redis"]
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    resourceNames: ["redis-0"]
+    verbs: ["get"]
+{{- else }}
+  - apiGroups: ["postgresql.cnpg.io"]
+    resources: ["clusters"]
+    resourceNames: ["postgres"]
+    verbs: ["get", "patch"]
+  - apiGroups: ["postgresql.cnpg.io"]
+    resources: ["clusters/status"]
+    resourceNames: ["postgres"]
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["postgres-switch"]
+    verbs: ["get", "patch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["postgres-switch"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["create"]
+{{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $c.name }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $c.name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $c.name }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $c.name }}
+spec:
+  suspend: true
+  backoffLimit: 100
+  template:
+    metadata:
+      annotations:
+        cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
+    spec:
+      serviceAccountName: {{ $c.name }}
+      restartPolicy: OnFailure
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      priorityClassName: stateful
+      tolerations:
+        - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 0
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 0
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 991
+        runAsGroup: 991
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cutover
+          image: {{ $.Values.images.mastodon }}
+          command: ["ruby", "/cutover/cutover.rb", {{ $c.mode | quote }}]
+          env:
+            - name: PATH
+              value: /opt/kubectl/bin:/usr/local/bin:/usr/bin:/bin
+            - name: HOME
+              value: /tmp
+            - name: KUBECACHEDIR
+              value: /tmp/kube
+            - name: JOB_NAME
+              value: {{ $c.name }}
+{{- if eq $c.mode "postgres" }}
+            - name: DB_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-app
+                  key: password
+{{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: cutover
+              mountPath: /cutover
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: kubectl
+              mountPath: /opt/kubectl
+              readOnly: true
+{{- if eq $c.mode "postgres" }}
+            - name: ca
+              mountPath: /etc/postgres-ca
+{{- end }}
+      volumes:
+        - name: cutover
+          configMap:
+            name: cutover
+        - name: tmp
+          emptyDir: {}
+        - name: kubectl
+          image:
+            reference: registry.k8s.io/kubectl:v1.37.1@sha256:b7cab618e281b1ee7484e7b706a96e2135fbb6e072c2a573a7dab4e87d7f2385
+            pullPolicy: IfNotPresent
+{{- if eq $c.mode "postgres" }}
+        - name: ca
+          projected:
+            sources:
+              - secret:
+                  name: postgres-old-seoul-ca
+                  items:
+                    - key: ca.crt
+                      path: old-seoul.crt
+              - secret:
+                  name: postgres-ca
+                  items:
+                    - key: ca.crt
+                      path: local.crt
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
