@@ -18,7 +18,7 @@ metadata:
     argocd.argoproj.io/sync-options: PruneLast=true
 data:
   target.ini: |
-    planet = host=postgres-old-seoul
+    planet = host=postgres-rw
   pgbouncer.ini: |
     [databases]
     %include /run/pgbouncer/target.ini

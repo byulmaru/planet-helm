@@ -48,7 +48,7 @@ spec:
 {{- if .Values.migration.postgres }}
 
   replica:
-    enabled: true
+    enabled: false
     source: old-seoul
 
   externalClusters:
