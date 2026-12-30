@@ -8,12 +8,6 @@ env:
       secretKeyRef:
         name: elasticsearch-es-elastic-user
         key: elastic
-  {{- if .Values.migration.postgres }}
-  - name: DB_HOST
-    value: postgres-switch
-  - name: REPLICA_DB_HOST
-    value: postgres-switch
-  {{- end }}
 {{- end }}
 
 {{- define "planet.spread" -}}
