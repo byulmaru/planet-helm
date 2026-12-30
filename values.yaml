@@ -4,8 +4,3 @@ images:
 sidekiq:
   enabled: true
   schedulerEnabled: true
-migration:
-  redis: true
-  postgres: true
-cutover:
-  enabled: false
